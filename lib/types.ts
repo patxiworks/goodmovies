@@ -22,6 +22,8 @@ export interface Movie {
   Poster?: string;
   /** Fallback if the sheet still uses the original "COMMENTS" header. */
   COMMENTS?: string;
+  /** Unique per row, added by getMovies() — use as the React list key (IDs can clash). */
+  _key?: string;
 }
 
 /** The movie description, tolerant of either header name. */

@@ -21,11 +21,46 @@ export async function getMovies(): Promise<Movie[]> {
     const data: MoviesResponse | Movie[] = await res.json();
     const movies = Array.isArray(data) ? data : data.movies ?? [];
     // Newest first by ID.
-    return movies.slice().sort((a, b) => (b.ID ?? 0) - (a.ID ?? 0));
+    const sorted = movies.slice().sort((a, b) => (b.ID ?? 0) - (a.ID ?? 0));
+    return withRenderKeys(sorted);
   } catch (err) {
     console.error("Movies fetch error:", err);
     return [];
   }
+}
+
+/**
+ * Give every row a unique `_key` for React lists. The sheet's ID should be
+ * unique, but if two rows share one (or an ID is missing), using the ID as a
+ * React key makes the gallery show stale or repeated cards when the results
+ * change. Clashes are logged so they can be fixed in the sheet.
+ */
+function withRenderKeys(movies: Movie[]): Movie[] {
+  const seen = new Map<string, number>();
+  const clashes = new Map<string, string[]>();
+
+  const keyed = movies.map((m, i) => {
+    const id = m.ID == null || (m.ID as unknown) === "" ? null : String(m.ID);
+    if (id == null) {
+      clashes.set("(missing)", [...(clashes.get("(missing)") ?? []), m.Title]);
+      return { ...m, _key: `noid-${i}` };
+    }
+    const n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    if (n > 0) clashes.set(id, [...(clashes.get(id) ?? []), m.Title]);
+    return { ...m, _key: n === 0 ? id : `${id}-${n}` };
+  });
+
+  if (clashes.size > 0) {
+    const detail = Array.from(clashes.entries())
+      .map(([id, titles]) => {
+        const first = id === "(missing)" ? [] : [keyed.find((m) => m._key === id)?.Title];
+        return `  ID ${id}: ${[...first, ...titles].join(" | ")}`;
+      })
+      .join("\n");
+    console.warn(`Movies feed has duplicate or missing IDs — fix these in the sheet:\n${detail}`);
+  }
+  return keyed;
 }
 
 export function isConfigured(): boolean {

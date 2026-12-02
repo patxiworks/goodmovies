@@ -359,14 +359,14 @@ export function Gallery({ movies, facets }: { movies: Movie[]; facets: Facets })
       ) : view === "cards" ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {shown.map((m) => (
-            <MovieCard key={m.ID} movie={m} watched={watchedSet.has(m.ID)} />
+            <MovieCard key={m._key ?? m.ID} movie={m} watched={watchedSet.has(m.ID)} />
           ))}
         </div>
       ) : (
         <div className="rounded-lg border border-neutral-200 dark:border-neutral-800">
           <div className="divide-y divide-neutral-200 px-4 dark:divide-neutral-800">
             {shown.map((m) => (
-              <MovieListItem key={m.ID} movie={m} watched={watchedSet.has(m.ID)} />
+              <MovieListItem key={m._key ?? m.ID} movie={m} watched={watchedSet.has(m.ID)} />
             ))}
           </div>
         </div>
