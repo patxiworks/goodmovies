@@ -124,7 +124,7 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
 - Actions (`MovieActions`), depending on who's looking:
   - signed out → "Sign in to…" prompt;
   - signed in but unapproved → "awaiting approval" notice;
-  - approved → **Recommend**, **Request / ✓ Requested**, **Mark as watched / ✓ Watched**, **Report a problem**,
+  - approved → **Recommend**, **Request / ✓ Requested**, **Mark as watched / ✓ Watched**, **Report**,
     each opening a modal. The watched modal takes an optional date and comment
     and supports **Unmark**.
 
@@ -169,9 +169,12 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
   **Request** button sits next to **Recommend** on the movie page and opens a
   modal: add the movie with an optional note, update the note, or remove it.
   The button reads **✓ Requested** when the movie is already on the list.
-- `/requests` lists the user's own requests (title, **movie ID**, note, date) with **Remove**.
+- `/requests` lists the user's own requests (title, **movie ID**, note, date) with **Remove**;
+  requests an admin has fulfilled show a **✓ Fulfilled** badge.
 - Admins see every member's list in the review queue (§6.9).
 - One row per user per movie; adding needs approval, like other member writes.
+- Each request has a status, `requested` or `fulfilled`. Only admins can change it: a
+  trigger (`guard_request_status`) ignores status changes made by anyone else.
 
 ### 6.8 Proposals and reports
 - **Propose** (`/dashboard/propose`): title + IMDb URL, saved as `pending`.
@@ -184,12 +187,15 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
 ### 6.9 Admin review (`/admin`, nav item "Review")
 - Visible only when `profiles.is_admin = true` (checked server-side; non-admins
   see instructions on how admin access is granted).
-- `AdminQueue` has three sections:
-  1. **Pending sign-ups**, showing username, email and join date, with **Approve**.
-     There is a collapsible list of approved members with **Revoke**.
-  2. **Proposed films**: Approve / Reject / Reset (to pending).
-  3. **Requested movies**, grouped by member, showing movie ID, title, note and date (read-only).
-  4. **Reported movies**: Mark reviewed / Dismiss.
+- `AdminQueue` is split into **tabs**. Each tab shows a count of items awaiting
+  action, and the last tab used is remembered for the browser tab (`sessionStorage`):
+  1. **Sign-ups**: pending users (username, email, join date) with **Approve**, plus a
+     collapsible list of approved members with **Revoke**.
+  2. **Proposed**: Approve / Reject / Reset (to pending) / **Remove** (deletes, after a confirmation).
+  3. **Requested**: every member's list, grouped by member, showing movie ID, title,
+     note and date. **Mark fulfilled** (or **Undo**) and **Remove** (after a confirmation).
+     Fulfilled items are struck through.
+  4. **Reported**: Mark reviewed / Dismiss.
 - Admins are granted by SQL only:
   `update public.profiles set is_admin = true where id = (select id from auth.users where email = '…');`
 
@@ -213,7 +219,7 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
 
 ## 8. Database (Supabase)
 
-Run `supabase/migrations/0001` → `0009` in order in the SQL editor. All are
+Run `supabase/migrations/0001` → `0010` in order in the SQL editor. All are
 idempotent.
 
 ### Tables
@@ -223,17 +229,18 @@ idempotent.
 | `profiles` | `id`, `username`, `display_name`, `email`, `is_admin`, `approved`, `shared_last_seen` | self read/insert/update; admins read + update all |
 | `groups` | `owner_id`, `name`, `owner_name` | read: owner or member; insert: owner + approved; update/delete: owner. Max 5 per owner (trigger) |
 | `group_members` | `group_id`, `member_email`, `member_id`, `status` (`invited`/`active`) | owner manages; invitee reads own row and can delete it (leave) |
-| `proposals` | `title`, `imdb_url`, `status` (`pending`/`approved`/`rejected`), `proposer_name` | insert: self + approved; read: self or admin; update: admin |
+| `proposals` | `title`, `imdb_url`, `status` (`pending`/`approved`/`rejected`), `proposer_name` | insert: self + approved; read: self or admin; update/delete: admin |
 | `reports` | `movie_id`, `movie_title`, `reason`, `status` (`open`/`reviewed`/`dismissed`), `reporter_name` | insert: self + approved; read: self or admin; update: admin |
 | `recommendations` | `group_id`, `movie_id`, `movie_title`, `rating` 1–10, `reason`, `recommender_name` | insert: self, own group, approved; read: group owner or member; delete: group owner |
 | `watched` | `user_id`, `movie_id`, `watched_on`, `comments` (unique per user+movie) | own rows only; writes require approval |
-| `requests` | `user_id`, `requester_name`, `movie_id`, `movie_title`, `note` (unique per user+movie) | read: own or admin; insert/update: own + approved; delete: own |
+| `requests` | `user_id`, `requester_name`, `movie_id`, `movie_title`, `note`, `status` (`requested`/`fulfilled`) (unique per user+movie) | read: own or admin; insert/update: own + approved; update status: admin only; delete: own or admin |
 
 ### Functions and triggers
 - `handle_new_user()` (trigger on `auth.users` insert): creates the profile, with
   username from metadata or the email's local part, display name from
   `full_name`, and the email.
 - `enforce_group_limit()`: max 5 groups per owner.
+- `guard_request_status()`: keeps a request's status unchanged unless an admin changes it.
 - `is_group_owner(gid)`, `is_group_member(gid)`, `is_admin()`, `is_approved()`:
   `SECURITY DEFINER` helpers used by policies (they avoid recursive RLS between
   `groups` and `group_members`).
@@ -250,13 +257,13 @@ idempotent.
 | 0007 | `profiles.email` (so admins can see it) |
 | 0008 | Approval required to mark watched |
 | 0009 | `requests` table (member request lists) |
+| 0010 | Request `status` + admin-only status trigger; admins can delete requests and proposals |
 
 ## 9. Known gaps and quirks
 
 - **README is out of date.** It describes magic-link + Google auth (the UI now
   uses email/password and Google is disabled), lists only migrations 0001–0002
   in setup, and omits usernames, admins, approval and watched.
-- Admins can see request lists, but there is no status or "fulfilled" action on them yet.
 - `computeFacets` derives `origins`, but there is no Origin filter in the UI.
 - `group_members.member_id` / `status` exist, but membership is resolved by
   email; nothing appears to promote `invited` → `active`.

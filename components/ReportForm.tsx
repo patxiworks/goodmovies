@@ -13,7 +13,7 @@ export function ReportForm({ movieId, title }: { movieId: number | null; title: 
   if (movieId == null) {
     return (
       <div className="mt-6 rounded-md border border-neutral-200 p-4 text-sm text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">
-        Open a movie and choose <strong>Report a problem</strong> to start a report.{" "}
+        Open a movie and choose <strong>Report</strong> to start a report.{" "}
         <Link href="/" className="text-brand hover:underline">
           Browse movies
         </Link>

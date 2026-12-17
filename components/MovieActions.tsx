@@ -159,8 +159,7 @@ export function MovieActions({
           onClick={() => setModal("report")}
           className="rounded-md border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
         >
-          <span className="sm:hidden">Report</span>
-          <span className="hidden sm:inline">Report a problem</span>
+          Report
         </button>
       </div>
 

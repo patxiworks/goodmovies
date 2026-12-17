@@ -175,6 +175,7 @@ export interface MovieRequest {
   movie_id: number;
   movie_title: string | null;
   note: string | null;
+  status: string; // requested | fulfilled
   created_at: string;
 }
 

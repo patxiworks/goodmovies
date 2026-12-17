@@ -61,8 +61,15 @@ export function RequestsList() {
               <Link href={`/movie/${r.movie_id}`} className="font-semibold hover:text-brand">
                 {r.movie_title ?? `Movie #${r.movie_id}`}
               </Link>
-              <span className="shrink-0 rounded-md bg-neutral-100 px-2 py-0.5 font-mono text-xs text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
-                {r.movie_id}
+              <span className="flex shrink-0 items-center gap-1.5">
+                {r.status === "fulfilled" && (
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    ✓ Fulfilled
+                  </span>
+                )}
+                <span className="rounded-md bg-neutral-100 px-2 py-0.5 font-mono text-xs text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                  {r.movie_id}
+                </span>
               </span>
             </div>
             {r.note && (
