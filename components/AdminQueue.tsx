@@ -77,9 +77,24 @@ export function AdminQueue() {
     setRequests((qs) => qs.filter((x) => x.id !== q.id));
   }
 
+  async function fulfilAll(list: MovieRequest[]) {
+    const ids = list.filter((q) => q.status !== "fulfilled").map((q) => q.id);
+    if (ids.length === 0) return;
+    const { error } = await supabase.from("requests").update({ status: "fulfilled" }).in("id", ids);
+    if (error) return alert(error.message);
+    setRequests((qs) => qs.map((q) => (ids.includes(q.id) ? { ...q, status: "fulfilled" } : q)));
+  }
+
   async function setReportStatus(id: string, status: string) {
     await supabase.from("reports").update({ status }).eq("id", id);
     setReports((rs) => rs.map((r) => (r.id === id ? { ...r, status } : r)));
+  }
+  async function removeReport(r: Report) {
+    const what = r.movie_title ?? `movie ${r.movie_id}`;
+    if (!confirm(`Remove the report on "${what}"? This can't be undone.`)) return;
+    const { error } = await supabase.from("reports").delete().eq("id", r.id);
+    if (error) return alert(error.message);
+    setReports((rs) => rs.filter((x) => x.id !== r.id));
   }
 
   if (loading) return <p className="mt-6 text-sm text-neutral-500">Loading queue…</p>;
@@ -244,8 +259,11 @@ export function AdminQueue() {
       {tab === "requests" && (
         <section role="tabpanel" aria-label="Requested movies">
           <SectionTitle>
-            Requested movies ({requests.length}
-            {requests.length > 0 ? ` · ${openRequests} open` : ""})
+            Requested movies
+            {requests.length > 0 &&
+              ` (${requestsByUser.size} member${requestsByUser.size === 1 ? "" : "s"} · ${
+                requests.length
+              } movie${requests.length === 1 ? "" : "s"} · ${openRequests} open)`}
           </SectionTitle>
           {requests.length === 0 ? (
             <Empty>No one has requested a movie yet.</Empty>
@@ -254,14 +272,25 @@ export function AdminQueue() {
               {Array.from(requestsByUser.entries()).map(([uid, list]) => (
                 <div
                   key={uid}
-                  className="rounded-lg border border-neutral-200 p-3 text-sm dark:border-neutral-800"
+                  className="rounded-lg border border-violet-100 bg-violet-50/70 p-3 text-sm dark:border-violet-900/50 dark:bg-violet-950/20"
                 >
-                  <p className="mb-2 font-medium">
-                    {list[0].requester_name ?? "Member"}{" "}
-                    <span className="font-normal text-neutral-400">
-                      · {list.length} movie{list.length === 1 ? "" : "s"}
-                    </span>
-                  </p>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-medium">
+                      {list[0].requester_name ?? "Member"}{" "}
+                      <span className="font-normal text-neutral-400">
+                        · {list.length} movie{list.length === 1 ? "" : "s"}
+                        {(() => {
+                          const open = list.filter((q) => q.status !== "fulfilled").length;
+                          return open === 0 ? " · all fulfilled" : ` · ${open} open`;
+                        })()}
+                      </span>
+                    </p>
+                    {list.some((q) => q.status !== "fulfilled") && (
+                      <ActionButton tone="good" onClick={() => fulfilAll(list)}>
+                        Mark all fulfilled
+                      </ActionButton>
+                    )}
+                  </div>
                   <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
                     {list.map((q) => {
                       const fulfilled = q.status === "fulfilled";
@@ -333,13 +362,14 @@ export function AdminQueue() {
                     </div>
                     <StatusBadge status={r.status} />
                   </div>
-                  <div className="mt-2 flex gap-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     <ActionButton tone="good" onClick={() => setReportStatus(r.id, "reviewed")}>
                       Mark reviewed
                     </ActionButton>
                     <ActionButton tone="neutral" onClick={() => setReportStatus(r.id, "dismissed")}>
                       Dismiss
                     </ActionButton>
+                    <RemoveButton onClick={() => removeReport(r)} />
                   </div>
                 </li>
               ))}

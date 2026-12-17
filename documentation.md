@@ -192,10 +192,12 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
   1. **Sign-ups**: pending users (username, email, join date) with **Approve**, plus a
      collapsible list of approved members with **Revoke**.
   2. **Proposed**: Approve / Reject / Reset (to pending) / **Remove** (deletes, after a confirmation).
-  3. **Requested**: every member's list, grouped by member, showing movie ID, title,
-     note and date. **Mark fulfilled** (or **Undo**) and **Remove** (after a confirmation).
-     Fulfilled items are struck through.
-  4. **Reported**: Mark reviewed / Dismiss.
+  3. **Requested**: the header shows how many members have requests, the total movies and
+     how many are open. Lists are grouped by member, each showing its open count and a
+     **Mark all fulfilled** button. Each movie shows ID, title, note and date, with
+     **Mark fulfilled** (or **Undo**) and **Remove** (after a confirmation). Fulfilled
+     items are struck through.
+  4. **Reported**: Mark reviewed / Dismiss / **Remove** (after a confirmation).
 - Admins are granted by SQL only:
   `update public.profiles set is_admin = true where id = (select id from auth.users where email = '…');`
 
@@ -219,7 +221,7 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
 
 ## 8. Database (Supabase)
 
-Run `supabase/migrations/0001` → `0010` in order in the SQL editor. All are
+Run `supabase/migrations/0001` → `0011` in order in the SQL editor. All are
 idempotent.
 
 ### Tables
@@ -230,7 +232,7 @@ idempotent.
 | `groups` | `owner_id`, `name`, `owner_name` | read: owner or member; insert: owner + approved; update/delete: owner. Max 5 per owner (trigger) |
 | `group_members` | `group_id`, `member_email`, `member_id`, `status` (`invited`/`active`) | owner manages; invitee reads own row and can delete it (leave) |
 | `proposals` | `title`, `imdb_url`, `status` (`pending`/`approved`/`rejected`), `proposer_name` | insert: self + approved; read: self or admin; update/delete: admin |
-| `reports` | `movie_id`, `movie_title`, `reason`, `status` (`open`/`reviewed`/`dismissed`), `reporter_name` | insert: self + approved; read: self or admin; update: admin |
+| `reports` | `movie_id`, `movie_title`, `reason`, `status` (`open`/`reviewed`/`dismissed`), `reporter_name` | insert: self + approved; read: self or admin; update/delete: admin |
 | `recommendations` | `group_id`, `movie_id`, `movie_title`, `rating` 1–10, `reason`, `recommender_name` | insert: self, own group, approved; read: group owner or member; delete: group owner |
 | `watched` | `user_id`, `movie_id`, `watched_on`, `comments` (unique per user+movie) | own rows only; writes require approval |
 | `requests` | `user_id`, `requester_name`, `movie_id`, `movie_title`, `note`, `status` (`requested`/`fulfilled`) (unique per user+movie) | read: own or admin; insert/update: own + approved; update status: admin only; delete: own or admin |
@@ -258,6 +260,7 @@ idempotent.
 | 0008 | Approval required to mark watched |
 | 0009 | `requests` table (member request lists) |
 | 0010 | Request `status` + admin-only status trigger; admins can delete requests and proposals |
+| 0011 | Admins can delete reports |
 
 ## 9. Known gaps and quirks
 
