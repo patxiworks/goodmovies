@@ -272,7 +272,7 @@ export function AdminQueue() {
               {Array.from(requestsByUser.entries()).map(([uid, list]) => (
                 <div
                   key={uid}
-                  className="rounded-lg border border-violet-100 bg-violet-50/70 p-3 text-sm dark:border-violet-900/50 dark:bg-violet-950/20"
+                  className="rounded-lg border border-violet-200 bg-violet-50/70 p-3 text-sm dark:border-violet-800/60 dark:bg-violet-950/20"
                 >
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <p className="font-medium">
