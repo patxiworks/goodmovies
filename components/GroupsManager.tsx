@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { displayName } from "@/lib/user";
 import { MAX_GROUPS, type Group, type GroupMember, type MembershipWithGroup } from "@/lib/types";
+import { TrashButton } from "./TrashButton";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -191,12 +192,10 @@ export function GroupsManager() {
                       {m.member_email}{" "}
                       <span className="text-xs text-neutral-400">({m.status})</span>
                     </span>
-                    <button
+                    <TrashButton
                       onClick={() => removeMember(m.id)}
-                      className="text-xs text-neutral-500 hover:text-red-600"
-                    >
-                      Remove
-                    </button>
+                      label={`Remove ${m.member_email} from the group`}
+                    />
                   </li>
                 ))}
               </ul>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import type { MovieRequest, Profile, Proposal, Report } from "@/lib/types";
+import { TrashButton } from "./TrashButton";
 
 type Tab = "signups" | "proposals" | "requests" | "reports";
 const TAB_KEY = "goodmovies.admin.tab";
@@ -16,10 +17,10 @@ export function AdminQueue() {
   const [requests, setRequests] = useState<MovieRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("signups");
-  // Member cards on the Requested tab that are folded shut (all open by default).
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // Member cards on the Requested tab that are open (all collapsed by default).
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   function toggleCard(uid: string) {
-    setCollapsed((c) => {
+    setExpanded((c) => {
       const next = new Set(c);
       if (next.has(uid)) next.delete(uid);
       else next.add(uid);
@@ -257,7 +258,7 @@ export function AdminQueue() {
                     <ActionButton tone="neutral" onClick={() => setProposalStatus(p.id, "pending")}>
                       Reset
                     </ActionButton>
-                    <RemoveButton onClick={() => removeProposal(p)} />
+                    <TrashButton onClick={() => removeProposal(p)} label={`Remove proposal “${p.title}”`} className="ml-auto" />
                   </div>
                 </li>
               ))}
@@ -281,13 +282,13 @@ export function AdminQueue() {
             <>
             <div className="-mt-1 mb-3 flex justify-end gap-3 text-xs">
               <button
-                onClick={() => setCollapsed(new Set())}
+                onClick={() => setExpanded(new Set(requestsByUser.keys()))}
                 className="text-neutral-500 hover:text-brand"
               >
                 Expand all
               </button>
               <button
-                onClick={() => setCollapsed(new Set(requestsByUser.keys()))}
+                onClick={() => setExpanded(new Set())}
                 className="text-neutral-500 hover:text-brand"
               >
                 Collapse all
@@ -295,7 +296,7 @@ export function AdminQueue() {
             </div>
             <div className="space-y-6">
               {Array.from(requestsByUser.entries()).map(([uid, list]) => {
-                const isOpen = !collapsed.has(uid);
+                const isOpen = expanded.has(uid);
                 const open = list.filter((q) => q.status !== "fulfilled").length;
                 return (
                 <div
@@ -374,7 +375,11 @@ export function AdminQueue() {
                                 Mark fulfilled
                               </ActionButton>
                             )}
-                            <RemoveButton onClick={() => removeRequest(q)} />
+                            <TrashButton
+                              onClick={() => removeRequest(q)}
+                              label={`Remove “${q.movie_title ?? q.movie_id}” from ${q.requester_name ?? "this member"}’s list`}
+                              className="ml-auto"
+                            />
                           </span>
                         </li>
                       );
@@ -422,7 +427,7 @@ export function AdminQueue() {
                     <ActionButton tone="neutral" onClick={() => setReportStatus(r.id, "dismissed")}>
                       Dismiss
                     </ActionButton>
-                    <RemoveButton onClick={() => removeReport(r)} />
+                    <TrashButton onClick={() => removeReport(r)} label={`Remove report on “${r.movie_title ?? r.movie_id}”`} className="ml-auto" />
                   </div>
                 </li>
               ))}
@@ -461,17 +466,6 @@ function ActionButton({
   return (
     <button onClick={onClick} className={`rounded border px-2 py-1 text-xs ${styles}`}>
       {children}
-    </button>
-  );
-}
-
-function RemoveButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className="ml-auto rounded px-2 py-1 text-xs text-neutral-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
-    >
-      Remove
     </button>
   );
 }

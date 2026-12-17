@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { displayName } from "@/lib/user";
+import { TrashButton } from "./TrashButton";
 
 /**
  * Add a movie to (or update / remove it from) the signed-in user's request
@@ -135,14 +136,11 @@ export function RequestForm({
 
       <div className="flex items-center justify-between gap-2">
         {existing ? (
-          <button
-            type="button"
+          <TrashButton
             onClick={remove}
             disabled={state === "saving"}
-            className="text-sm text-red-600 hover:underline disabled:opacity-60"
-          >
-            Remove from list
-          </button>
+            label="Remove from my request list"
+          />
         ) : (
           <span />
         )}

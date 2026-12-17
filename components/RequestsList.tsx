@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import type { MovieRequest } from "@/lib/types";
+import { TrashButton } from "./TrashButton";
 
 /** The signed-in user's request list, with movie IDs and a remove action. */
 export function RequestsList() {
@@ -79,12 +80,10 @@ export function RequestsList() {
               <p className="text-xs text-neutral-400">
                 Added {new Date(r.created_at).toLocaleDateString()}
               </p>
-              <button
+              <TrashButton
                 onClick={() => remove(r.id)}
-                className="shrink-0 text-xs text-neutral-500 hover:text-red-600"
-              >
-                Remove
-              </button>
+                label={`Remove “${r.movie_title ?? r.movie_id}” from my requests`}
+              />
             </div>
           </li>
         ))}
