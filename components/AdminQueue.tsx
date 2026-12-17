@@ -16,6 +16,16 @@ export function AdminQueue() {
   const [requests, setRequests] = useState<MovieRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("signups");
+  // Member cards on the Requested tab that are folded shut (all open by default).
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  function toggleCard(uid: string) {
+    setCollapsed((c) => {
+      const next = new Set(c);
+      if (next.has(uid)) next.delete(uid);
+      else next.add(uid);
+      return next;
+    });
+  }
 
   async function load() {
     const [{ data: m }, { data: p }, { data: r }, { data: q }] = await Promise.all([
@@ -268,41 +278,81 @@ export function AdminQueue() {
           {requests.length === 0 ? (
             <Empty>No one has requested a movie yet.</Empty>
           ) : (
-            <div className="space-y-4">
-              {Array.from(requestsByUser.entries()).map(([uid, list]) => (
+            <>
+            <div className="-mt-1 mb-3 flex justify-end gap-3 text-xs">
+              <button
+                onClick={() => setCollapsed(new Set())}
+                className="text-neutral-500 hover:text-brand"
+              >
+                Expand all
+              </button>
+              <button
+                onClick={() => setCollapsed(new Set(requestsByUser.keys()))}
+                className="text-neutral-500 hover:text-brand"
+              >
+                Collapse all
+              </button>
+            </div>
+            <div className="space-y-6">
+              {Array.from(requestsByUser.entries()).map(([uid, list]) => {
+                const isOpen = !collapsed.has(uid);
+                const open = list.filter((q) => q.status !== "fulfilled").length;
+                return (
                 <div
                   key={uid}
                   className="rounded-lg border border-violet-200 bg-violet-50/70 p-3 text-sm dark:border-violet-800/60 dark:bg-violet-950/20"
                 >
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-medium">
-                      {list[0].requester_name ?? "Member"}{" "}
-                      <span className="font-normal text-neutral-400">
-                        · {list.length} movie{list.length === 1 ? "" : "s"}
-                        {(() => {
-                          const open = list.filter((q) => q.status !== "fulfilled").length;
-                          return open === 0 ? " · all fulfilled" : ` · ${open} open`;
-                        })()}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      onClick={() => toggleCard(uid)}
+                      aria-expanded={isOpen}
+                      className="-m-1 flex min-w-0 items-center gap-2 rounded p-1 text-left font-medium hover:text-brand"
+                    >
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden
+                        className={`shrink-0 text-neutral-500 transition-transform ${isOpen ? "rotate-90" : ""}`}
+                      >
+                        <path d="M6 3.5 10.5 8 6 12.5" />
+                      </svg>
+                      <span>
+                        {list[0].requester_name ?? "Member"}{" "}
+                        <span className="font-normal text-neutral-400">
+                          · {list.length} movie{list.length === 1 ? "" : "s"}
+                          {open === 0 ? " · all fulfilled" : ` · ${open} open`}
+                        </span>
                       </span>
-                    </p>
-                    {list.some((q) => q.status !== "fulfilled") && (
+                    </button>
+                    {open > 0 && (
                       <ActionButton tone="good" onClick={() => fulfilAll(list)}>
                         Mark all fulfilled
                       </ActionButton>
                     )}
                   </div>
-                  <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                  {isOpen && (
+                  <ul className="mt-2 divide-y divide-violet-200/70 dark:divide-violet-900/50">
                     {list.map((q) => {
                       const fulfilled = q.status === "fulfilled";
                       return (
-                        <li key={q.id} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 py-2">
-                          <span className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-xs text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                        <li key={q.id} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 py-2.5">
+                          <span className="mt-0.5 w-14 shrink-0 rounded border border-violet-200 bg-white py-0.5 text-center font-mono text-xs text-neutral-700 dark:border-violet-900 dark:bg-neutral-900 dark:text-neutral-300">
                             {q.movie_id}
                           </span>
                           <span className="min-w-0 flex-1">
                             <Link
                               href={`/movie/${q.movie_id}`}
-                              className={`hover:text-brand ${fulfilled ? "text-neutral-400 line-through" : ""}`}
+                              className={`text-[15px] font-semibold leading-snug hover:text-brand ${
+                                fulfilled
+                                  ? "font-medium text-neutral-400 line-through"
+                                  : "text-neutral-900 dark:text-neutral-50"
+                              }`}
                             >
                               {q.movie_title ?? `Movie #${q.movie_id}`}
                             </Link>
@@ -313,7 +363,7 @@ export function AdminQueue() {
                               {new Date(q.created_at).toLocaleDateString()}
                             </span>
                           </span>
-                          <span className="flex w-full shrink-0 items-center gap-2 pl-[calc(theme(spacing.3)+3ch)] sm:w-auto sm:pl-0">
+                          <span className="flex w-full shrink-0 items-center gap-2 pl-[calc(3.5rem+theme(spacing.3))] sm:w-auto sm:pl-0">
                             <StatusBadge status={q.status} />
                             {fulfilled ? (
                               <ActionButton tone="neutral" onClick={() => setRequestStatus(q.id, "requested")}>
@@ -330,9 +380,12 @@ export function AdminQueue() {
                       );
                     })}
                   </ul>
+                  )}
                 </div>
-              ))}
+                );
+              })}
             </div>
+            </>
           )}
         </section>
       )}

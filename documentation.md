@@ -194,7 +194,8 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
   2. **Proposed**: Approve / Reject / Reset (to pending) / **Remove** (deletes, after a confirmation).
   3. **Requested**: the header shows how many members have requests, the total movies and
      how many are open. Lists are grouped by member, each showing its open count and a
-     **Mark all fulfilled** button. Each movie shows ID, title, note and date, with
+     **Mark all fulfilled** button. Member cards can be collapsed or expanded (individually,
+     or with Expand all / Collapse all). Each movie shows ID, title, note and date, with
      **Mark fulfilled** (or **Undo**) and **Remove** (after a confirmation). Fulfilled
      items are struck through.
   4. **Reported**: Mark reviewed / Dismiss / **Remove** (after a confirmation).
