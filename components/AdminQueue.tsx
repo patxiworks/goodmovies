@@ -3,24 +3,27 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import type { Profile, Proposal, Report } from "@/lib/types";
+import type { MovieRequest, Profile, Proposal, Report } from "@/lib/types";
 
 export function AdminQueue() {
   const supabase = createClient();
   const [members, setMembers] = useState<Profile[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
+  const [requests, setRequests] = useState<MovieRequest[]>([]);
   const [loading, setLoading] = useState(true);
 
   async function load() {
-    const [{ data: m }, { data: p }, { data: r }] = await Promise.all([
+    const [{ data: m }, { data: p }, { data: r }, { data: q }] = await Promise.all([
       supabase.from("profiles").select("*").order("created_at", { ascending: false }),
       supabase.from("proposals").select("*").order("created_at", { ascending: false }),
-      supabase.from("reports").select("*").order("created_at", { ascending: false })
+      supabase.from("reports").select("*").order("created_at", { ascending: false }),
+      supabase.from("requests").select("*").order("created_at", { ascending: false })
     ]);
     setMembers((m ?? []) as Profile[]);
     setProposals((p ?? []) as Proposal[]);
     setReports((r ?? []) as Report[]);
+    setRequests((q ?? []) as MovieRequest[]);
     setLoading(false);
   }
 
@@ -46,6 +49,10 @@ export function AdminQueue() {
 
   const pending = members.filter((m) => !m.approved && !m.is_admin);
   const approvedMembers = members.filter((m) => m.approved && !m.is_admin);
+
+  // Group request lists by member, most recent activity first.
+  const requestsByUser = new Map<string, MovieRequest[]>();
+  for (const q of requests) requestsByUser.set(q.user_id, [...(requestsByUser.get(q.user_id) ?? []), q]);
 
   return (
     <div className="mt-6 space-y-10">
@@ -156,6 +163,51 @@ export function AdminQueue() {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+          Requested movies ({requests.length})
+        </h2>
+        {requests.length === 0 ? (
+          <p className="text-sm text-neutral-500">No one has requested a movie yet.</p>
+        ) : (
+          <div className="space-y-4">
+            {Array.from(requestsByUser.entries()).map(([uid, list]) => (
+              <div
+                key={uid}
+                className="rounded-lg border border-neutral-200 p-3 text-sm dark:border-neutral-800"
+              >
+                <p className="mb-2 font-medium">
+                  {list[0].requester_name ?? "Member"}{" "}
+                  <span className="font-normal text-neutral-400">
+                    · {list.length} movie{list.length === 1 ? "" : "s"}
+                  </span>
+                </p>
+                <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                  {list.map((q) => (
+                    <li key={q.id} className="flex items-start gap-3 py-1.5">
+                      <span className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-xs text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                        {q.movie_id}
+                      </span>
+                      <span className="min-w-0">
+                        <Link href={`/movie/${q.movie_id}`} className="hover:text-brand">
+                          {q.movie_title ?? `Movie #${q.movie_id}`}
+                        </Link>
+                        {q.note && (
+                          <span className="block text-xs text-neutral-500">{q.note}</span>
+                        )}
+                      </span>
+                      <span className="ml-auto shrink-0 text-xs text-neutral-400">
+                        {new Date(q.created_at).toLocaleDateString()}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         )}
       </section>
 

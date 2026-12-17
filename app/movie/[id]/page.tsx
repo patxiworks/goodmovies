@@ -54,7 +54,7 @@ export default async function MoviePage({ params }: { params: { id: string } }) 
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{movie.Title}</h1>
           <p className="mt-1 text-sm text-neutral-500">
-            {[movie.Year, movie.Type, movie.Runtime, movie.Origin]
+            {[movie.Year, movie.Type, movie.Runtime, String(movie.ID), movie.Origin]
               .filter(Boolean)
               .join(" · ")}
             {movie.Season_Info ? ` · ${movie.Season_Info}` : ""}

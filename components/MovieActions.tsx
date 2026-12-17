@@ -5,13 +5,14 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { RecommendForm } from "./RecommendForm";
 import { ReportForm } from "./ReportForm";
+import { RequestForm } from "./RequestForm";
 
 interface WatchedRow {
   watched_on: string | null;
   comments: string | null;
 }
 
-type ModalKind = "watched" | "recommend" | "report" | null;
+type ModalKind = "watched" | "recommend" | "request" | "report" | null;
 
 export function MovieActions({
   movieId,
@@ -27,6 +28,7 @@ export function MovieActions({
   const supabase = createClient();
   const [watched, setWatched] = useState<WatchedRow | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [requested, setRequested] = useState(false);
   const [modal, setModal] = useState<ModalKind>(null);
   const [date, setDate] = useState("");
   const [comments, setComments] = useState("");
@@ -35,11 +37,15 @@ export function MovieActions({
   useEffect(() => {
     if (!isAuthed || !isApproved) return;
     (async () => {
-      const { data } = await supabase
-        .from("watched")
-        .select("watched_on, comments")
-        .eq("movie_id", movieId)
-        .maybeSingle();
+      const [{ data }, { data: req }] = await Promise.all([
+        supabase
+          .from("watched")
+          .select("watched_on, comments")
+          .eq("movie_id", movieId)
+          .maybeSingle(),
+        supabase.from("requests").select("id").eq("movie_id", movieId).maybeSingle()
+      ]);
+      setRequested(Boolean(req));
       if (data) {
         setWatched(data as WatchedRow);
         setDate((data as WatchedRow).watched_on ?? "");
@@ -63,7 +69,7 @@ export function MovieActions({
         <Link href="/login" className="font-medium text-brand hover:underline">
           Sign in
         </Link>{" "}
-        to recommend this movie, mark it watched, or report a problem.
+        to recommend or request this movie, mark it watched, or report a problem.
       </div>
     );
   }
@@ -71,7 +77,7 @@ export function MovieActions({
   if (!isApproved) {
     return (
       <div className="mt-8 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-        Your account is awaiting approval. Once an admin approves you, you can recommend,
+        Your account is awaiting approval. Once an admin approves you, you can recommend, request,
         mark movies watched and report problems.
       </div>
     );
@@ -129,6 +135,16 @@ export function MovieActions({
           Recommend
         </button>
         <button
+          onClick={() => setModal("request")}
+          className={`rounded-md px-4 py-2 text-sm font-medium ${
+            requested
+              ? "border border-brand text-brand hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              : "border border-neutral-300 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+          }`}
+        >
+          {requested ? "✓ Requested" : "Request"}
+        </button>
+        <button
           onClick={() => setModal("watched")}
           disabled={!loaded}
           className={`rounded-md px-4 py-2 text-sm font-medium disabled:opacity-60 ${
@@ -151,6 +167,12 @@ export function MovieActions({
       {modal === "recommend" && (
         <Modal title="Recommend to a group" onClose={() => setModal(null)}>
           <RecommendForm movieId={movieId} title={title} />
+        </Modal>
+      )}
+
+      {modal === "request" && (
+        <Modal title="Add to my requests" onClose={() => setModal(null)}>
+          <RequestForm movieId={movieId} title={title} onChange={setRequested} />
         </Modal>
       )}
 

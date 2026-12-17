@@ -168,6 +168,16 @@ export interface Proposal {
   created_at: string;
 }
 
+export interface MovieRequest {
+  id: string;
+  user_id: string;
+  requester_name: string | null;
+  movie_id: number;
+  movie_title: string | null;
+  note: string | null;
+  created_at: string;
+}
+
 export interface Report {
   id: string;
   movie_id: number;

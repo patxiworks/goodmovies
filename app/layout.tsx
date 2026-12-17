@@ -54,6 +54,7 @@ export default async function RootLayout({
                 <>
                   <NavItem href="/shared" label="Recommends" icon={<IconShared />} badge={<SharedBadge />} />
                   <NavItem href="/groups" label="Groups" icon={<IconGroups />} />
+                  <NavItem href="/requests" label="Requests" icon={<IconRequests />} />
                   <NavItem href="/dashboard/propose" label="Propose" icon={<IconPropose />} />
                   {isAdmin && <NavItem href="/admin" label="Review" icon={<IconReview />} />}
                 </>
@@ -111,6 +112,13 @@ function IconGroups() {
     <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="5.5" cy="6" r="2" /><circle cx="11" cy="6.5" r="1.6" />
       <path d="M1.5 13c0-2.2 1.8-3.5 4-3.5s4 1.3 4 3.5" /><path d="M10 9.7c2 0 4 1 4 3.3" />
+    </svg>
+  );
+}
+function IconRequests() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 4h7.5M6 8h7.5M6 12h7.5" /><circle cx="2.8" cy="4" r=".7" /><circle cx="2.8" cy="8" r=".7" /><circle cx="2.8" cy="12" r=".7" />
     </svg>
   );
 }

@@ -66,12 +66,13 @@ everything through and member UI is hidden.
 
 ```
 app/
-  layout.tsx              Header nav (Recommends / Groups / Propose / Review), auth button, footer
+  layout.tsx              Header nav (Recommends / Groups / Requests / Propose / Review), auth button, footer
   page.tsx                Public gallery ("Browse all movies")
   movie/[id]/page.tsx     Movie detail + member actions
   login/page.tsx          Email + password sign-in / sign-up
   auth/callback/route.ts  Supabase code exchange (OAuth / magic-link callback)
   shared/page.tsx         "Recommends" feed
+  requests/page.tsx       The user's request list
   groups/page.tsx         Group management
   dashboard/page.tsx      Redirects to /shared (legacy hub)
   dashboard/propose/      Propose a title
@@ -117,12 +118,13 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
   (`goodmovies.gallery.v1`) so returning from a movie page restores the list.
 
 ### 6.2 Movie detail (`/movie/[id]`)
-- Poster with animated lightbox zoom (`PosterZoom`), metadata line, status pill,
+- Poster with animated lightbox zoom (`PosterZoom`), metadata line (year · type ·
+  runtime · **movie ID** · origin), status pill,
   IMDb and RT badges, genres, cast, synopsis.
 - Actions (`MovieActions`), depending on who's looking:
   - signed out → "Sign in to…" prompt;
   - signed in but unapproved → "awaiting approval" notice;
-  - approved → **Recommend**, **Mark as watched / ✓ Watched**, **Report a problem**,
+  - approved → **Recommend**, **Request / ✓ Requested**, **Mark as watched / ✓ Watched**, **Report a problem**,
     each opening a modal. The watched modal takes an optional date and comment
     and supports **Unmark**.
 
@@ -136,7 +138,7 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
   → `/shared`), but the current login form doesn't use magic links.
 - `middleware.ts` refreshes the session on every request and redirects
   anonymous users away from `/dashboard`, `/groups`, `/admin`, `/shared` to
-  `/login?next=…`.
+  `/login?next=…`. `/requests` is protected the same way.
 
 ### 6.4 Approval gate
 - New profiles start with `approved = false`. Admins are always treated as approved.
@@ -162,7 +164,16 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
 - **Unread badge** (`SharedBadge`) on the nav item counts recommendations from
   others newer than `profiles.shared_last_seen`; visiting `/shared` resets it.
 
-### 6.7 Proposals and reports
+### 6.7 Requests (`/requests`)
+- Members build a personal list of catalogue movies they want to request. The
+  **Request** button sits next to **Recommend** on the movie page and opens a
+  modal: add the movie with an optional note, update the note, or remove it.
+  The button reads **✓ Requested** when the movie is already on the list.
+- `/requests` lists the user's own requests (title, **movie ID**, note, date) with **Remove**.
+- Admins see every member's list in the review queue (§6.9).
+- One row per user per movie; adding needs approval, like other member writes.
+
+### 6.8 Proposals and reports
 - **Propose** (`/dashboard/propose`): title + IMDb URL, saved as `pending`.
 - **Report**: movie + reason, saved as `open`. Usually opened as a modal from
   the movie page; also available as a standalone page.
@@ -170,14 +181,15 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
   for the admin queue. Users can only read their own proposals/reports.
 - Nothing is written back to the sheet: curators act on proposals manually.
 
-### 6.8 Admin review (`/admin`, nav item "Review")
+### 6.9 Admin review (`/admin`, nav item "Review")
 - Visible only when `profiles.is_admin = true` (checked server-side; non-admins
   see instructions on how admin access is granted).
 - `AdminQueue` has three sections:
   1. **Pending sign-ups**, showing username, email and join date, with **Approve**.
      There is a collapsible list of approved members with **Revoke**.
   2. **Proposed films**: Approve / Reject / Reset (to pending).
-  3. **Reported movies**: Mark reviewed / Dismiss.
+  3. **Requested movies**, grouped by member, showing movie ID, title, note and date (read-only).
+  4. **Reported movies**: Mark reviewed / Dismiss.
 - Admins are granted by SQL only:
   `update public.profiles set is_admin = true where id = (select id from auth.users where email = '…');`
 
@@ -190,7 +202,8 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
 | `MovieCard`, `MovieListItem` | Gallery item renderers (cards / list) |
 | `PosterZoom` | FLIP-animated poster lightbox |
 | `MovieActions` | Recommend / watched / report buttons and modals on the detail page |
-| `RecommendForm`, `ReportForm`, `ProposeForm` | Member write forms |
+| `RecommendForm`, `ReportForm`, `ProposeForm`, `RequestForm` | Member write forms |
+| `RequestsList` | The user's request list |
 | `RecommendationsFeed` | The Recommends feed |
 | `GroupsManager` | Create/delete groups, invite/remove members, leave groups |
 | `SharedBadge` | Unread recommendations counter |
@@ -200,7 +213,7 @@ The JSON may be either a bare array or `{ generatedAt, count, total, movies }`.
 
 ## 8. Database (Supabase)
 
-Run `supabase/migrations/0001` → `0008` in order in the SQL editor. All are
+Run `supabase/migrations/0001` → `0009` in order in the SQL editor. All are
 idempotent.
 
 ### Tables
@@ -214,6 +227,7 @@ idempotent.
 | `reports` | `movie_id`, `movie_title`, `reason`, `status` (`open`/`reviewed`/`dismissed`), `reporter_name` | insert: self + approved; read: self or admin; update: admin |
 | `recommendations` | `group_id`, `movie_id`, `movie_title`, `rating` 1–10, `reason`, `recommender_name` | insert: self, own group, approved; read: group owner or member; delete: group owner |
 | `watched` | `user_id`, `movie_id`, `watched_on`, `comments` (unique per user+movie) | own rows only; writes require approval |
+| `requests` | `user_id`, `requester_name`, `movie_id`, `movie_title`, `note` (unique per user+movie) | read: own or admin; insert/update: own + approved; delete: own |
 
 ### Functions and triggers
 - `handle_new_user()` (trigger on `auth.users` insert): creates the profile, with
@@ -235,12 +249,14 @@ idempotent.
 | 0006 | `profiles.approved`, `is_approved()`, approval required for writes, admin access to profiles |
 | 0007 | `profiles.email` (so admins can see it) |
 | 0008 | Approval required to mark watched |
+| 0009 | `requests` table (member request lists) |
 
 ## 9. Known gaps and quirks
 
 - **README is out of date.** It describes magic-link + Google auth (the UI now
   uses email/password and Google is disabled), lists only migrations 0001–0002
   in setup, and omits usernames, admins, approval and watched.
+- Admins can see request lists, but there is no status or "fulfilled" action on them yet.
 - `computeFacets` derives `origins`, but there is no Origin filter in the UI.
 - `group_members.member_id` / `status` exist, but membership is resolved by
   email; nothing appears to promote `invited` → `active`.
